@@ -73,7 +73,14 @@ func (l *Logger) log(level, requestID, action, message string, errorDetails *Err
 		Details:   details,
 	}
 
-	jsonBytes, _ := json.Marshal(entry)
+	jsonBytes, err := json.Marshal(entry)
+	if err != nil {
+		// Fallback логирование
+		fmt.Fprintf(os.Stderr, "Logger error: %v\n", err)
+		fmt.Fprintf(os.Stdout, "level=%s service=%s action=%s message=%s\n",
+			level, l.serviceName, action, message)
+		return
+	}
 	fmt.Fprintln(os.Stdout, string(jsonBytes))
 }
 
