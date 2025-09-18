@@ -68,18 +68,18 @@ func (ae APIError) Error() string {
 
 // OrderValidationRules contains validation rules for orders
 type OrderValidationRules struct {
-	CustomerNameMinLength int
-	CustomerNameMaxLength int
-	ItemNameMinLength     int
-	ItemNameMaxLength     int
-	ItemMinQuantity       int
-	ItemMaxQuantity       int
-	ItemMinPrice          float64
-	ItemMaxPrice          float64
-	MinItems              int
-	MaxItems              int
-	TableNumberMin        int
-	TableNumberMax        int
+	CustomerNameMinLength    int
+	CustomerNameMaxLength    int
+	ItemNameMinLength        int
+	ItemNameMaxLength        int
+	ItemMinQuantity          int
+	ItemMaxQuantity          int
+	ItemMinPrice             float64
+	ItemMaxPrice             float64
+	MinItems                 int
+	MaxItems                 int
+	TableNumberMin           int
+	TableNumberMax           int
 	DeliveryAddressMinLength int
 }
 
@@ -102,10 +102,8 @@ func DefaultOrderValidationRules() OrderValidationRules {
 	}
 }
 
-var (
-	// customerNameRegex allows letters, spaces, hyphens, and apostrophes
-	customerNameRegex = regexp.MustCompile(`^[a-zA-Z\s\-']+$`)
-)
+// customerNameRegex allows letters, spaces, hyphens, and apostrophes
+var customerNameRegex = regexp.MustCompile(`^[a-zA-Z\s\-']+$`)
 
 // ValidateCreateOrderRequest validates a create order request
 func ValidateCreateOrderRequest(req *CreateOrderRequest) ValidationErrors {
@@ -219,8 +217,8 @@ func ValidateWorkerName(name string) error {
 
 // ValidationErrorResponse represents the API response for validation errors
 type ValidationErrorResponse struct {
-	Message string            `json:"message"`
-	Errors  ValidationErrors  `json:"errors"`
+	Message string           `json:"message"`
+	Errors  ValidationErrors `json:"errors"`
 }
 
 // NewValidationErrorResponse creates a new validation error response

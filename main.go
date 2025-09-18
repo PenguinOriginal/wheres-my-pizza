@@ -1,17 +1,44 @@
 package main
 
 import (
+	"context"
+	"flag"
+	"fmt"
 	"log"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"wheres-my-pizza/internal/config"
 	"wheres-my-pizza/internal/database"
+	"wheres-my-pizza/internal/models"
 	"wheres-my-pizza/internal/rabbitmq"
+	"wheres-my-pizza/services/kitchen"
+	"wheres-my-pizza/services/notification"
 )
 
 func main() {
+	// Определяем флаги командной строки
+	var (
+		mode              = flag.String("mode", "", "Service mode: kitchen-worker, notification-subscriber")
+		workerName        = flag.String("worker-name", "", "Name of the kitchen worker")
+		orderTypes        = flag.String("order-types", "", "Comma-separated order types for worker specialization")
+		heartbeatInterval = flag.Int("heartbeat-interval", 30, "Heartbeat interval in seconds")
+		prefetchCount     = flag.Int("prefetch", 1, "RabbitMQ prefetch count")
+	)
+	flag.Parse()
+
+	if *mode == "" {
+		log.Fatal("❌ Mode is required. Use --mode=kitchen-worker or --mode=notification-subscriber")
+	}
+
 	// Загружаем конфигурацию
 	cfg := config.Load()
 
-	// --- Подключение к Postgres ---
+	// Подключение к Postgres
 	db, err := database.NewConnection(cfg.Postgres.DSN())
 	if err != nil {
 		log.Fatalf("❌ Failed to connect to Postgres: %v", err)
@@ -19,7 +46,7 @@ func main() {
 	defer db.Close()
 	log.Println("✅ Connected to Postgres")
 
-	// --- Подключение к RabbitMQ ---
+	// Подключение к RabbitMQ
 	rabbitClient := rabbitmq.NewClient(cfg.RabbitMQ.URL())
 	if err := rabbitClient.Connect(); err != nil {
 		log.Fatalf("❌ Failed to connect to RabbitMQ: %v", err)
@@ -27,6 +54,120 @@ func main() {
 	defer rabbitClient.Close()
 	log.Println("✅ Connected to RabbitMQ")
 
-	// Если дошли до сюда — всё ок
-	log.Println("🎉 All systems are up and running!")
+	ctx := context.Background()
+
+	switch *mode {
+	case "kitchen-worker":
+		if err := runKitchenWorker(ctx, db, rabbitClient, *workerName, *orderTypes, *heartbeatInterval, *prefetchCount); err != nil {
+			log.Fatalf("❌ Kitchen worker failed: %v", err)
+		}
+
+	case "notification-subscriber":
+		if err := runNotificationSubscriber(ctx, rabbitClient); err != nil {
+			log.Fatalf("❌ Notification subscriber failed: %v", err)
+		}
+
+	default:
+		log.Fatalf("❌ Unknown mode: %s. Supported modes: kitchen-worker, notification-subscriber", *mode)
+	}
+}
+
+func runKitchenWorker(ctx context.Context, db *pgxpool.Pool, rabbitClient *rabbitmq.Client, workerName, orderTypesStr string, heartbeatInterval, prefetchCount int) error {
+	if workerName == "" {
+		return fmt.Errorf("worker name is required for kitchen-worker mode")
+	}
+
+	// Парсим типы заказов для специализации
+	var specializations []models.OrderType
+	if orderTypesStr != "" {
+		types, err := parseOrderTypes(orderTypesStr)
+		if err != nil {
+			return fmt.Errorf("failed to parse order types: %w", err)
+		}
+		specializations = types
+	}
+
+	// Создаем kitchen worker
+	worker, err := kitchen.NewKitchenWorker(&kitchen.KitchenWorkerConfig{
+		WorkerName:        workerName,
+		Specializations:   specializations,
+		HeartbeatInterval: time.Duration(heartbeatInterval) * time.Second,
+		PrefetchLimit:     prefetchCount,
+		Database:          db,
+		MessageQueue:      rabbitClient,
+	})
+	if err != nil {
+		return fmt.Errorf("failed to create kitchen worker: %w", err)
+	}
+
+	log.Printf("🍳 Starting kitchen worker '%s'", workerName)
+	if len(specializations) > 0 {
+		log.Printf("   Specializations: %v", specializations)
+	} else {
+		log.Printf("   Type: Universal worker (handles all order types)")
+	}
+
+	// Запускаем worker
+	if err := worker.Start(ctx); err != nil {
+		return fmt.Errorf("failed to start kitchen worker: %w", err)
+	}
+
+	// Ждем завершения
+	worker.Wait()
+	return nil
+}
+
+func runNotificationSubscriber(ctx context.Context, rabbitClient *rabbitmq.Client) error {
+	// Создаем notification subscriber
+	subscriber, err := notification.NewSubscriber(&notification.SubscriberConfig{
+		RabbitClient: rabbitClient,
+	})
+	if err != nil {
+		return fmt.Errorf("failed to create notification subscriber: %w", err)
+	}
+
+	log.Println("📢 Starting notification subscriber")
+
+	// Запускаем subscriber
+	if err := subscriber.Start(ctx); err != nil {
+		return fmt.Errorf("failed to start notification subscriber: %w", err)
+	}
+
+	// Ждем завершения
+	subscriber.Wait()
+	return nil
+}
+
+func parseOrderTypes(orderTypesStr string) ([]models.OrderType, error) {
+	if orderTypesStr == "" {
+		return []models.OrderType{}, nil
+	}
+
+	types := strings.Split(orderTypesStr, ",")
+	result := make([]models.OrderType, 0, len(types))
+
+	for _, typeStr := range types {
+		typeStr = strings.TrimSpace(typeStr)
+		if typeStr == "" {
+			continue
+		}
+
+		orderType, err := models.ValidateOrderType(typeStr)
+		if err != nil {
+			return nil, err
+		}
+
+		result = append(result, orderType)
+	}
+
+	return result, nil
+}
+
+func getEnvInt(key string, defaultValue int) int {
+	if value := os.Getenv(key); value != "" {
+		if intValue, err := strconv.Atoi(value); err == nil {
+			return intValue
+		}
+	}
+	return defaultValue
 }

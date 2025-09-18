@@ -80,9 +80,9 @@ func (ct CookingTime) CalculateEstimatedCompletion(orderType OrderType, startTim
 type ServiceMode string
 
 const (
-	ServiceModeOrderService         ServiceMode = "order-service"
-	ServiceModeKitchenWorker        ServiceMode = "kitchen-worker"
-	ServiceModeTrackingService      ServiceMode = "tracking-service"
+	ServiceModeOrderService           ServiceMode = "order-service"
+	ServiceModeKitchenWorker          ServiceMode = "kitchen-worker"
+	ServiceModeTrackingService        ServiceMode = "tracking-service"
 	ServiceModeNotificationSubscriber ServiceMode = "notification-subscriber"
 )
 
@@ -160,11 +160,11 @@ func NewPaginatedResponse(data interface{}, pagination *Pagination, total int) *
 
 // HealthCheck represents a health check response
 type HealthCheck struct {
-	Status    string                 `json:"status"`
-	Timestamp time.Time              `json:"timestamp"`
-	Service   string                 `json:"service"`
-	Version   string                 `json:"version,omitempty"`
-	Checks    map[string]HealthItem  `json:"checks,omitempty"`
+	Status    string                `json:"status"`
+	Timestamp time.Time             `json:"timestamp"`
+	Service   string                `json:"service"`
+	Version   string                `json:"version,omitempty"`
+	Checks    map[string]HealthItem `json:"checks,omitempty"`
 }
 
 // HealthItem represents an individual health check item
