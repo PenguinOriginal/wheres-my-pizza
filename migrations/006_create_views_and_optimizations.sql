@@ -169,11 +169,11 @@ $$ LANGUAGE plpgsql;
 
 -- Create additional performance indexes for common query patterns
 
--- Index for filtering orders by date and status
-CREATE INDEX IF NOT EXISTS "idx_orders_date_status" ON orders (DATE(created_at), status);
+-- Index for filtering orders by date and status (using cast instead of DATE function)
+CREATE INDEX IF NOT EXISTS "idx_orders_date_status" ON orders (created_at::date, status);
 
--- Index for worker activity queries
-CREATE INDEX IF NOT EXISTS "idx_order_status_log_worker_date" ON order_status_log (changed_by, DATE(changed_at));
+-- Index for worker activity queries (using cast instead of DATE function)
+CREATE INDEX IF NOT EXISTS "idx_order_status_log_worker_date" ON order_status_log (changed_by, changed_at::date);
 
 -- Index for priority-based queue processing
 CREATE INDEX IF NOT EXISTS "idx_orders_queue_processing" ON orders (status, priority DESC, created_at)

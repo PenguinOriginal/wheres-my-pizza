@@ -42,17 +42,31 @@ func (mr *MigrationRunner) RunMigrations(ctx context.Context, migrationsDir stri
 	}
 
 	// Execute pending migrations
+	pendingCount := 0
 	for _, filename := range migrationFiles {
 		if appliedMigrations[filename] {
-			fmt.Printf("✅ Migration %s already applied\n", filename)
+			continue
+		}
+		pendingCount++
+	}
+
+	if pendingCount == 0 {
+		// Никаких миграций не нужно - молча завершаем
+		return nil
+	}
+
+	fmt.Printf("🔄 Found %d pending migrations, applying...\n", pendingCount)
+
+	for _, filename := range migrationFiles {
+		if appliedMigrations[filename] {
 			continue
 		}
 
-		fmt.Printf("🔄 Applying migration %s...\n", filename)
+		fmt.Printf("  🔄 Applying %s...\n", filename)
 		if err := mr.executeMigration(ctx, migrationsDir, filename); err != nil {
 			return fmt.Errorf("failed to execute migration %s: %w", filename, err)
 		}
-		fmt.Printf("✅ Migration %s applied successfully\n", filename)
+		fmt.Printf("  ✅ Applied %s\n", filename)
 	}
 
 	fmt.Println("🎉 All migrations completed successfully!")

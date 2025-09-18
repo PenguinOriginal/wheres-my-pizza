@@ -23,7 +23,7 @@ import (
 func main() {
 	// Определяем флаги командной строки
 	var (
-		mode              = flag.String("mode", "", "Service mode: kitchen-worker, notification-subscriber")
+		mode              = flag.String("mode", "", "Service mode: kitchen-worker, notification-subscriber, migrate")
 		workerName        = flag.String("worker-name", "", "Name of the kitchen worker")
 		orderTypes        = flag.String("order-types", "", "Comma-separated order types for worker specialization")
 		heartbeatInterval = flag.Int("heartbeat-interval", 30, "Heartbeat interval in seconds")
@@ -32,44 +32,74 @@ func main() {
 	flag.Parse()
 
 	if *mode == "" {
-		log.Fatal("❌ Mode is required. Use --mode=kitchen-worker or --mode=notification-subscriber")
+		log.Fatal("❌ Mode is required. Use --mode=kitchen-worker, --mode=notification-subscriber, or --mode=migrate")
 	}
 
 	// Загружаем конфигурацию
 	cfg := config.Load()
 
+	// Выводим DSN для отладки (без пароля)
+	dsn := cfg.Postgres.DSN()
+	log.Printf("🔗 Connecting to database: %s", maskPassword(dsn))
+
 	// Подключение к Postgres
-	db, err := database.NewConnection(cfg.Postgres.DSN())
+	db, err := database.NewConnection(dsn)
 	if err != nil {
 		log.Fatalf("❌ Failed to connect to Postgres: %v", err)
 	}
 	defer db.Close()
 	log.Println("✅ Connected to Postgres")
 
-	// Подключение к RabbitMQ
-	rabbitClient := rabbitmq.NewClient(cfg.RabbitMQ.URL())
-	if err := rabbitClient.Connect(); err != nil {
-		log.Fatalf("❌ Failed to connect to RabbitMQ: %v", err)
-	}
-	defer rabbitClient.Close()
-	log.Println("✅ Connected to RabbitMQ")
-
 	ctx := context.Background()
 
+	// Автоматически выполняем миграции при каждом запуске
+	if err := runMigrations(ctx, db); err != nil {
+		log.Fatalf("❌ Auto-migrations failed: %v", err)
+	}
+
 	switch *mode {
+	case "migrate":
+		// Миграции уже выполнены выше, просто завершаем
+		log.Println("✅ Migrations completed successfully!")
+		return
+
 	case "kitchen-worker":
+		// Подключение к RabbitMQ только для worker'ов
+		rabbitClient := rabbitmq.NewClient(cfg.RabbitMQ.URL())
+		if err := rabbitClient.Connect(); err != nil {
+			log.Fatalf("❌ Failed to connect to RabbitMQ: %v", err)
+		}
+		defer rabbitClient.Close()
+		log.Println("✅ Connected to RabbitMQ")
+
 		if err := runKitchenWorker(ctx, db, rabbitClient, *workerName, *orderTypes, *heartbeatInterval, *prefetchCount); err != nil {
 			log.Fatalf("❌ Kitchen worker failed: %v", err)
 		}
 
 	case "notification-subscriber":
+		// Подключение к RabbitMQ только для subscriber'ов
+		rabbitClient := rabbitmq.NewClient(cfg.RabbitMQ.URL())
+		if err := rabbitClient.Connect(); err != nil {
+			log.Fatalf("❌ Failed to connect to RabbitMQ: %v", err)
+		}
+		defer rabbitClient.Close()
+		log.Println("✅ Connected to RabbitMQ")
+
 		if err := runNotificationSubscriber(ctx, rabbitClient); err != nil {
 			log.Fatalf("❌ Notification subscriber failed: %v", err)
 		}
 
 	default:
-		log.Fatalf("❌ Unknown mode: %s. Supported modes: kitchen-worker, notification-subscriber", *mode)
+		log.Fatalf("❌ Unknown mode: %s. Supported modes: kitchen-worker, notification-subscriber, migrate", *mode)
 	}
+}
+
+func runMigrations(ctx context.Context, db *pgxpool.Pool) error {
+	migrationRunner := database.NewMigrationRunner(db)
+	if err := migrationRunner.RunMigrations(ctx, "migrations"); err != nil {
+		return fmt.Errorf("failed to run migrations: %w", err)
+	}
+	return nil
 }
 
 func runKitchenWorker(ctx context.Context, db *pgxpool.Pool, rabbitClient *rabbitmq.Client, workerName, orderTypesStr string, heartbeatInterval, prefetchCount int) error {
@@ -170,4 +200,14 @@ func getEnvInt(key string, defaultValue int) int {
 		}
 	}
 	return defaultValue
+}
+
+func maskPassword(dsn string) string {
+	// Скрываем пароль в DSN для безопасного логирования
+	if idx := strings.Index(dsn, ":"); idx != -1 {
+		if idx2 := strings.Index(dsn[idx+1:], "@"); idx2 != -1 {
+			return dsn[:idx+1] + "***" + dsn[idx+1+idx2:]
+		}
+	}
+	return dsn
 }
