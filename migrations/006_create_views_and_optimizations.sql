@@ -65,7 +65,7 @@ SELECT
          FROM order_status_log osl
          WHERE osl.changed_by = w.name
          AND osl.status = 'ready'
-         AND DATE(osl.changed_at) = CURRENT_DATE),
+         AND osl.changed_at::date = CURRENT_DATE),
         0
     ) AS orders_today,
     -- Calculate average processing time (from received to ready)
@@ -78,7 +78,7 @@ SELECT
          WHERE received_log.status = 'received'
          AND ready_log.status = 'ready'
          AND ready_log.changed_by = w.name
-         AND DATE(ready_log.changed_at) = CURRENT_DATE),
+         AND ready_log.changed_at::date = CURRENT_DATE),
         0
     ) AS avg_processing_time_seconds,
     -- Check if worker is considered online (last seen within 60 seconds)
@@ -114,11 +114,11 @@ RETURNS TABLE (
     avg_processing_time_minutes NUMERIC,
     orders_by_type JSON,
     orders_by_priority JSON
-) AS $$
+) AS $func$
 BEGIN
     RETURN QUERY
     SELECT
-        DATE(o.created_at) AS date,
+        o.created_at::date AS date,
         COUNT(*)::INTEGER AS total_orders,
         COUNT(CASE WHEN o.status = 'completed' THEN 1 END)::INTEGER AS completed_orders,
         ROUND(
@@ -136,24 +136,24 @@ BEGIN
     CROSS JOIN LATERAL (
         SELECT COUNT(*) AS count
         FROM orders o2
-        WHERE DATE(o2.created_at) = DATE(o.created_at)
+        WHERE o2.created_at::date = o.created_at::date
         AND o2.type = o.type
     ) AS type_count
     CROSS JOIN LATERAL (
         SELECT COUNT(*) AS count
         FROM orders o3
-        WHERE DATE(o3.created_at) = DATE(o.created_at)
+        WHERE o3.created_at::date = o.created_at::date
         AND o3.priority = o.priority
     ) AS priority_count
-    WHERE DATE(o.created_at) BETWEEN start_date AND end_date
-    GROUP BY DATE(o.created_at)
-    ORDER BY DATE(o.created_at);
+    WHERE o.created_at::date BETWEEN start_date AND end_date
+    GROUP BY o.created_at::date
+    ORDER BY o.created_at::date;
 END;
-$$ LANGUAGE plpgsql;
+$func$ LANGUAGE plpgsql;
 
 -- Function to cleanup completed orders older than specified days
 CREATE OR REPLACE FUNCTION cleanup_old_orders(days_to_keep INTEGER DEFAULT 30)
-RETURNS INTEGER AS $$
+RETURNS INTEGER AS $func$
 DECLARE
     deleted_count INTEGER;
 BEGIN
@@ -165,15 +165,15 @@ BEGIN
     GET DIAGNOSTICS deleted_count = ROW_COUNT;
     RETURN deleted_count;
 END;
-$$ LANGUAGE plpgsql;
+$func$ LANGUAGE plpgsql;
 
 -- Create additional performance indexes for common query patterns
 
--- Index for filtering orders by date and status (using cast instead of DATE function)
-CREATE INDEX IF NOT EXISTS "idx_orders_date_status" ON orders (created_at::date, status);
+-- Index for filtering orders by date and status
+CREATE INDEX IF NOT EXISTS "idx_orders_date_status" ON orders (created_at, status);
 
--- Index for worker activity queries (using cast instead of DATE function)
-CREATE INDEX IF NOT EXISTS "idx_order_status_log_worker_date" ON order_status_log (changed_by, changed_at::date);
+-- Index for worker activity queries
+CREATE INDEX IF NOT EXISTS "idx_order_status_log_worker_date" ON order_status_log (changed_by, changed_at);
 
 -- Index for priority-based queue processing
 CREATE INDEX IF NOT EXISTS "idx_orders_queue_processing" ON orders (status, priority DESC, created_at)
