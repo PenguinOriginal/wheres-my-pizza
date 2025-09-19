@@ -13,7 +13,7 @@ import (
 	"wheres-my-pizza/pkg/logger"
 	"wheres-my-pizza/pkg/rabbitmq"
 
-	orderDB "wheres-my-pizza/internal/order/database"
+	orderDB "wheres-my-pizza/internal/order/infrastructure/pg"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )

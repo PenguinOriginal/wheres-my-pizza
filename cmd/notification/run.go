@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"wheres-my-pizza/internal/notification/messaging"
 	"wheres-my-pizza/pkg/logger"
 	"wheres-my-pizza/pkg/rabbitmq"
 )
