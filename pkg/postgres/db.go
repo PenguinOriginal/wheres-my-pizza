@@ -17,10 +17,11 @@ import (
 
 type DB struct {
 	Pool *pgxpool.Pool
+	cfg  config.DatabaseConfig
 }
 
-func New(ctx context.Context, cfg config.DatabaseConfig) (*DB, error) {
-
+// connectWithRetry пытается установить соединение с базой данных до 5 раз с задержкой между попытками.
+func connectWithRetry(ctx context.Context, cfg config.DatabaseConfig) (*pgxpool.Pool, error) {
 	// Формируем строку подключения к базе данных PostgreSQL используя параметры из конфигурации.
 	dsn := fmt.Sprintf(
 		"postgres://%s:%s@%s:%d/%s",
@@ -39,24 +40,58 @@ func New(ctx context.Context, cfg config.DatabaseConfig) (*DB, error) {
 	poolConfig.HealthCheckPeriod = time.Minute // Период проверки здоровья соединений.
 	poolConfig.MaxConnLifetime = time.Hour     // Максимальное время жизни соединения.
 
-	// Создаем пул соединений.
-	pool, err := pgxpool.NewWithConfig(ctx, poolConfig)
+	var pool *pgxpool.Pool
+	var lastErr error
+
+	// Пытаемся подключиться до 5 раз с задержкой между попытками.
+	for i := 0; i < 5; i++ {
+		// Создаем пул соединений.
+		pool, err = pgxpool.NewWithConfig(ctx, poolConfig)
+		if err == nil {
+			// Проверяем соединение с базой данных.
+			if err = pool.Ping(ctx); err == nil {
+				return pool, nil
+			}
+			pool.Close()
+		}
+
+		lastErr = err
+		if i < 4 { // Не ждем после последней попытки
+			time.Sleep(time.Second * time.Duration(i+1)) // Увеличивающаяся задержка: 1s, 2s, 3s, 4s
+		}
+	}
+
+	return nil, fmt.Errorf("failed to connect after 5 attempts: %w", lastErr)
+}
+
+func New(ctx context.Context, cfg config.DatabaseConfig) (*DB, error) {
+	pool, err := connectWithRetry(ctx, cfg)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create connection pool: %w", err)
+		return nil, err
 	}
 
-	// Проверяем соединение с базой данных.
-	if err := pool.Ping(ctx); err != nil {
-		return nil, fmt.Errorf("failed to ping database: %w", err)
-	}
-
-	return &DB{Pool: pool}, nil
+	return &DB{Pool: pool, cfg: cfg}, nil
 }
 
 func (d *DB) Close() {
 	if d.Pool != nil {
 		d.Pool.Close()
 	}
+}
+
+// Reconnect переподключается к базе данных используя сохраненную конфигурацию.
+func (d *DB) Reconnect(ctx context.Context) error {
+	if d.Pool != nil {
+		d.Pool.Close()
+	}
+
+	pool, err := connectWithRetry(ctx, d.cfg)
+	if err != nil {
+		return err
+	}
+
+	d.Pool = pool
+	return nil
 }
 
 func (d *DB) RunMigrations(ctx context.Context, migrationsDir string) error {
