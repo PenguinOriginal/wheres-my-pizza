@@ -1,34 +1,17 @@
-# Этап сборки
-FROM golang:1.22-alpine AS builder
+FROM golang:1.25 AS builder
 
 WORKDIR /app
-
-# Копируем go.mod и go.sum
-COPY go.mod go.sum ./
-
-# Скачиваем зависимости
-RUN go mod download
-
-# Копируем всё приложение
 COPY . .
+RUN go mod download
+RUN CGO_ENABLED=0 GOOS=linux go build -o restaurant-system .
 
-# Собираем бинарь
-RUN CGO_ENABLED=0 GOOS=linux go build -o wheres-my-pizza .
-
-# Этап выполнения
 FROM alpine:latest
+RUN apk --no-cache add ca-certificates
+WORKDIR /root/
+COPY --from=builder /app/restaurant-system .
+COPY config/config.yaml ./config.yaml
+COPY migrations ./migrations
 
-# Для корректного времени и SSL
-RUN apk --no-cache add ca-certificates tzdata
+EXPOSE 3000 3002
 
-WORKDIR /app
-
-# Копируем бинарь из builder
-COPY --from=builder /app/wheres-my-pizza .
-
-# Создаём не-root пользователя
-RUN adduser -D -s /bin/sh appuser
-USER appuser
-
-# Запускаем сервис
-CMD ["./wheres-my-pizza"]
+CMD ["./restaurant-system", "--mode=order-service", "--port=3000"]
