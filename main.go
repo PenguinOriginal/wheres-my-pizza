@@ -10,14 +10,14 @@ import (
 	"syscall"
 	"time"
 
-	"restaurant-system/cmd/kitchen"
-	"restaurant-system/cmd/notification"
-	"restaurant-system/cmd/order"
-	"restaurant-system/cmd/tracking"
-	"restaurant-system/pkg/logger"
-	"restaurant-system/pkg/postgres"
-	"restaurant-system/pkg/rabbitmq"
-	"restaurant-system/pkg/yaml"
+	"wheres-my-pizza/cmd/kitchen"
+	"wheres-my-pizza/cmd/notification"
+	"wheres-my-pizza/cmd/order"
+	"wheres-my-pizza/cmd/tracking"
+	"wheres-my-pizza/pkg/logger"
+	"wheres-my-pizza/pkg/postgres"
+	"wheres-my-pizza/pkg/rabbitmq"
+	"wheres-my-pizza/pkg/yaml"
 )
 
 func main() {

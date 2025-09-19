@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"restaurant-system/internal/order/model"
+	"wheres-my-pizza/internal/order/model"
 
-	summaryModel "restaurant-system/internal/tracking/model"
+	summaryModel "wheres-my-pizza/internal/tracking/model"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"restaurant-system/pkg/rabbitmq"
+	"wheres-my-pizza/pkg/rabbitmq"
 
 	"github.com/rabbitmq/amqp091-go"
 )

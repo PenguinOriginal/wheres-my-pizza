@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"time"
 
-	"restaurant-system/internal/tracking/service"
-	"restaurant-system/pkg/logger"
+	"wheres-my-pizza/internal/tracking/service"
+	"wheres-my-pizza/pkg/logger"
 )
 
 type TrackingHandler struct {

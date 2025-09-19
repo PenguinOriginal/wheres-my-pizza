@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"time"
 
-	"restaurant-system/internal/notification/infrastructure/rmq"
-	"restaurant-system/pkg/logger"
-	"restaurant-system/pkg/rabbitmq"
+	"wheres-my-pizza/internal/notification/infrastructure/rmq"
+	"wheres-my-pizza/pkg/logger"
+	"wheres-my-pizza/pkg/rabbitmq"
 )
 
 func Run(ctx context.Context, rabbitmqClient *rabbitmq.RabbitMQ, rid string) {

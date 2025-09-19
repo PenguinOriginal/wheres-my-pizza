@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"restaurant-system/internal/order/model"
-	"restaurant-system/pkg/logger"
+	"wheres-my-pizza/internal/order/model"
+	"wheres-my-pizza/pkg/logger"
 
 	"github.com/jackc/pgx/v5"
 )

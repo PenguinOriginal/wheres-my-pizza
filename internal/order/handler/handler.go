@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"time"
 
-	"restaurant-system/internal/order/model"
-	"restaurant-system/internal/order/service"
-	"restaurant-system/pkg/logger"
+	"wheres-my-pizza/internal/order/model"
+	"wheres-my-pizza/internal/order/service"
+	"wheres-my-pizza/pkg/logger"
 )
 
 type OrderHandler struct {

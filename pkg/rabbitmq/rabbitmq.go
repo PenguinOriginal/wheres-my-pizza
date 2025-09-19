@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"restaurant-system/config"
+	"wheres-my-pizza/config"
 
 	"github.com/rabbitmq/amqp091-go"
 )

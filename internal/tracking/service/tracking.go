@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"time"
 
-	"restaurant-system/internal/tracking/model"
-	"restaurant-system/pkg/logger"
+	"wheres-my-pizza/internal/tracking/model"
+	"wheres-my-pizza/pkg/logger"
 
-	workerModel "restaurant-system/internal/kitchen/model"
-	orderModel "restaurant-system/internal/order/model"
+	workerModel "wheres-my-pizza/internal/kitchen/model"
+	orderModel "wheres-my-pizza/internal/order/model"
 )
 
 type OrderRepository interface {

@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"restaurant-system/internal/kitchen/model"
+	"wheres-my-pizza/internal/kitchen/model"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )

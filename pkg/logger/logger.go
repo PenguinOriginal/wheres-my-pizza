@@ -8,7 +8,7 @@ import (
 	"runtime/debug"
 	"time"
 
-	"restaurant-system/internal/order/model"
+	"wheres-my-pizza/internal/order/model"
 )
 
 type LogLevel string

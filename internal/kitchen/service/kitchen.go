@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"time"
 
-	"restaurant-system/internal/kitchen/infrastructure/rmq"
-	"restaurant-system/internal/kitchen/model"
-	"restaurant-system/pkg/logger"
+	"wheres-my-pizza/internal/kitchen/infrastructure/rmq"
+	"wheres-my-pizza/internal/kitchen/model"
+	"wheres-my-pizza/pkg/logger"
 
-	orderModel "restaurant-system/internal/order/model"
+	orderModel "wheres-my-pizza/internal/order/model"
 )
 
 type WorkerRepository interface {

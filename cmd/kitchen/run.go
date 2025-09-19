@@ -7,13 +7,13 @@ import (
 	"syscall"
 	"time"
 
-	"restaurant-system/internal/kitchen/infrastructure/pg"
-	"restaurant-system/internal/kitchen/infrastructure/rmq"
-	"restaurant-system/internal/kitchen/service"
-	"restaurant-system/pkg/logger"
-	"restaurant-system/pkg/rabbitmq"
+	"wheres-my-pizza/internal/kitchen/infrastructure/pg"
+	"wheres-my-pizza/internal/kitchen/infrastructure/rmq"
+	"wheres-my-pizza/internal/kitchen/service"
+	"wheres-my-pizza/pkg/logger"
+	"wheres-my-pizza/pkg/rabbitmq"
 
-	orderPG "restaurant-system/internal/order/infrastructure/pg"
+	orderPG "wheres-my-pizza/internal/order/infrastructure/pg"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )

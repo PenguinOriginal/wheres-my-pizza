@@ -6,13 +6,13 @@ import (
 	"net/http"
 	"time"
 
-	"restaurant-system/internal/tracking/handler"
-	"restaurant-system/internal/tracking/service"
-	"restaurant-system/pkg/logger"
-	"restaurant-system/pkg/rabbitmq"
+	"wheres-my-pizza/internal/tracking/handler"
+	"wheres-my-pizza/internal/tracking/service"
+	"wheres-my-pizza/pkg/logger"
+	"wheres-my-pizza/pkg/rabbitmq"
 
-	workerPG "restaurant-system/internal/kitchen/infrastructure/pg"
-	orderPG "restaurant-system/internal/order/infrastructure/pg"
+	workerPG "wheres-my-pizza/internal/kitchen/infrastructure/pg"
+	orderPG "wheres-my-pizza/internal/order/infrastructure/pg"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )

@@ -1,6 +1,6 @@
 package rmq
 
-import "restaurant-system/internal/order/model"
+import "wheres-my-pizza/internal/order/model"
 
 type OrderMessage struct {
 	OrderNumber     string            `json:"order_number"`

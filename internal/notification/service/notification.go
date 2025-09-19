@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"restaurant-system/internal/notification/infrastructure/rmq"
-	"restaurant-system/pkg/logger"
+	"wheres-my-pizza/internal/notification/infrastructure/rmq"
+	"wheres-my-pizza/pkg/logger"
 )
 
 type NotificationConsumer interface {

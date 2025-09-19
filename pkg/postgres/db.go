@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"restaurant-system/config"
+	"wheres-my-pizza/config"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )

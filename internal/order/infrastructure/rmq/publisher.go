@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"restaurant-system/internal/order/model"
-	"restaurant-system/pkg/rabbitmq"
+	"wheres-my-pizza/internal/order/model"
+	"wheres-my-pizza/pkg/rabbitmq"
 
 	"github.com/rabbitmq/amqp091-go"
 )

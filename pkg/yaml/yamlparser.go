@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"restaurant-system/config"
+	"wheres-my-pizza/config"
 
 	"gopkg.in/yaml.v3"
 )
