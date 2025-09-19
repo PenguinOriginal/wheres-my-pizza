@@ -50,6 +50,7 @@ func Run(ctx context.Context, pgxPool *pgxpool.Pool, rabbitmq *rabbitmq.RabbitMQ
 			"heartbeat_ms": heartbeatInterval * 1000,
 		}, nil)
 
+	// Запускаем мониторинг жизнедеятельности работника
 	heartbeatCtx, stopHeartbeat := context.WithCancel(ctx)
 	go func() {
 		ticker := time.NewTicker(time.Duration(heartbeatInterval) * time.Second)
@@ -58,8 +59,8 @@ func Run(ctx context.Context, pgxPool *pgxpool.Pool, rabbitmq *rabbitmq.RabbitMQ
 		for {
 			select {
 			case <-ticker.C:
-				if err := kitchenService.SendHeartbeat(ctx, worker.ID); err != nil {
-					logger.Log(logger.ERROR, "kitchen-worker", "heartbeat_failed", "failed to send heartbeat", rid,
+				if err := kitchenHandler.SendWorkerHeartbeat(ctx, worker.ID); err != nil {
+					logger.Log(logger.ERROR, "kitchen-worker", "heartbeat_failed", "failed to send worker heartbeat", rid,
 						map[string]interface{}{"worker_id": worker.ID}, err)
 				}
 			case <-heartbeatCtx.Done():
@@ -68,21 +69,24 @@ func Run(ctx context.Context, pgxPool *pgxpool.Pool, rabbitmq *rabbitmq.RabbitMQ
 		}
 	}()
 
-	consumer, err := rmq.NewOrderConsumer(rabbitmq, prefetch, orderTypes)
+	// Настраиваем получение заказов из очереди
+	orderConsumer, err := messaging.NewOrderConsumer(rabbitmq, prefetch, orderTypes)
 	if err != nil {
-		logger.Log(logger.ERROR, "kitchen-worker", "consumer_init_failed", "failed to initialize consumer", rid, nil, err)
+		logger.Log(logger.ERROR, "kitchen-worker", "consumer_init_failed", "failed to initialize order consumer", rid, nil, err)
 		stopHeartbeat()
 		return
 	}
 
-	err = kitchenService.StartConsuming(ctx, consumer, worker, prefetch)
+	// Начинаем обработку заказов
+	err = kitchenHandler.StartOrderProcessing(ctx, orderConsumer, worker, prefetch)
 	if err != nil {
-		logger.Log(logger.ERROR, "kitchen-worker", "consuming_failed",
-			"failed to consume orders", rid, nil, err)
+		logger.Log(logger.ERROR, "kitchen-worker", "order_processing_failed",
+			"failed to start order processing", rid, nil, err)
 		stopHeartbeat()
 		return
 	}
 
+	// Обработка сигналов завершения
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
 
@@ -91,8 +95,9 @@ func Run(ctx context.Context, pgxPool *pgxpool.Pool, rabbitmq *rabbitmq.RabbitMQ
 		logger.Log(logger.INFO, "kitchen-worker", "shutdown_initiated", "received termination signal", rid, nil, nil)
 		stopHeartbeat()
 
-		if err := kitchenService.MarkWorkerOffline(ctx, worker.ID); err != nil {
-			logger.Log(logger.ERROR, "kitchen-worker", "shutdown_failed", "failed to mark worker offline", rid,
+		// Отмечаем работника как оффлайн при завершении
+		if err := kitchenHandler.SetWorkerOffline(ctx, worker.ID); err != nil {
+			logger.Log(logger.ERROR, "kitchen-worker", "shutdown_failed", "failed to set worker offline", rid,
 				map[string]interface{}{"worker_id": worker.ID}, err)
 		}
 
