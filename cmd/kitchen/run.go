@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"wheres-my-pizza/internal/kitchen/database"
-	"wheres-my-pizza/internal/kitchen/messaging"
 	"wheres-my-pizza/internal/kitchen/handler"
+	"wheres-my-pizza/internal/kitchen/messaging"
 	"wheres-my-pizza/pkg/logger"
 	"wheres-my-pizza/pkg/rabbitmq"
 
