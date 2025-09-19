@@ -36,6 +36,10 @@ func Run(ctx context.Context, dbPool *pgxpool.Pool, rmqClient *rabbitmq.RabbitMQ
 		ctx := context.WithValue(r.Context(), "request_id", fmt.Sprintf("req-%d", time.Now().UnixNano()))
 		orderHandler.GetOrdersHandler(w, r.WithContext(ctx))
 	})
+	mux.HandleFunc("GET /orders/{orderNumber}/status", func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), "request_id", fmt.Sprintf("req-%d", time.Now().UnixNano()))
+		orderHandler.GetOrderStatusHandler(w, r.WithContext(ctx))
+	})
 	mux.HandleFunc("GET /orders/{orderNumber}", func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), "request_id", fmt.Sprintf("req-%d", time.Now().UnixNano()))
 		orderHandler.GetOrderHandler(w, r.WithContext(ctx))

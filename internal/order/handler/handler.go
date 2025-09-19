@@ -140,3 +140,40 @@ func (h *OrderHandler) GetOrderHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 }
+
+func (h *OrderHandler) GetOrderStatusHandler(w http.ResponseWriter, r *http.Request) {
+	rid := fmt.Sprintf("req-%d", time.Now().UnixNano())
+	ctx := context.WithValue(r.Context(), "request_id", rid)
+
+	orderNumber := r.URL.Path[len("/orders/"):]
+	// Remove "/status" suffix to get order number
+	if len(orderNumber) > 7 && orderNumber[len(orderNumber)-7:] == "/status" {
+		orderNumber = orderNumber[:len(orderNumber)-7]
+	}
+
+	if orderNumber == "" {
+		http.Error(w, "Order number is required", http.StatusBadRequest)
+		return
+	}
+
+	order, err := h.service.GetOrder(ctx, orderNumber)
+	if err != nil {
+		logger.Log(logger.ERROR, "order-service", "get_order_status_failed", "failed to get order status", rid,
+			map[string]interface{}{"order_number": orderNumber}, err)
+		http.Error(w, "Order not found", http.StatusNotFound)
+		return
+	}
+
+	response := map[string]interface{}{
+		"order_number": order.Number,
+		"status":       order.Status,
+		"updated_at":   order.UpdatedAt,
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	err = json.NewEncoder(w).Encode(response)
+	if err != nil {
+		return
+	}
+}
