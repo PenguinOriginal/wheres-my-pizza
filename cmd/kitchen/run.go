@@ -3,8 +3,6 @@ package kitchen
 import (
 	"context"
 	"os"
-	"os/signal"
-	"syscall"
 	"time"
 
 	"wheres-my-pizza/internal/kitchen/infrastructure/pg"
@@ -78,19 +76,26 @@ func Run(ctx context.Context, pgxPool *pgxpool.Pool, rabbitmq *rabbitmq.RabbitMQ
 		return
 	}
 
-	sigChan := make(chan os.Signal, 1)
-	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
+	// Graceful shutdown handling
+	<-ctx.Done()
+	logger.Log(logger.INFO, "kitchen-worker", "shutdown_initiated", "received termination signal", rid, nil, nil)
 
-	go func() {
-		<-sigChan
-		logger.Log(logger.INFO, "kitchen-worker", "shutdown_initiated", "received termination signal", rid, nil, nil)
-		stopHeartbeat()
+	// Stop heartbeat
+	stopHeartbeat()
 
-		if err := kitchenService.MarkWorkerOffline(ctx, worker.ID); err != nil {
-			logger.Log(logger.ERROR, "kitchen-worker", "shutdown_failed", "failed to mark worker offline", rid,
-				map[string]interface{}{"worker_id": worker.ID}, err)
-		}
+	// Stop consuming new messages
+	if err := consumer.Close(); err != nil {
+		logger.Log(logger.ERROR, "kitchen-worker", "consumer_close_failed", "failed to close consumer", rid, nil, err)
+	}
 
-		os.Exit(0)
-	}()
+	// Mark worker as offline
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	if err := kitchenService.MarkWorkerOffline(shutdownCtx, worker.ID); err != nil {
+		logger.Log(logger.ERROR, "kitchen-worker", "shutdown_failed", "failed to mark worker offline", rid,
+			map[string]interface{}{"worker_id": worker.ID}, err)
+	}
+
+	logger.Log(logger.INFO, "kitchen-worker", "shutdown_completed", "worker shutdown completed gracefully", rid, nil, nil)
 }

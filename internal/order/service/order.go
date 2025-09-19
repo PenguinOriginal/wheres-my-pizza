@@ -96,7 +96,7 @@ func (s *OrderService) CreateOrder(ctx context.Context, order *model.Order) (*mo
 		return nil, fmt.Errorf("failed to get next order sequence: %w", err)
 	}
 
-	orderNumber := fmt.Sprintf("ORD_%s_%03d", today, seq)
+	orderNumber := fmt.Sprintf("WMP-%s-%04d", today, seq)
 	order.Number = orderNumber
 	order.Status = model.StatusReceived
 	order.CreatedAt = time.Now()

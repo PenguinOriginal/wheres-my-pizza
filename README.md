@@ -273,10 +273,6 @@ GET /orders/ORD_20241216_001/status
 }
 ```
 
-#### Get Order History
-```http
-GET /orders/ORD_20241216_001/history
-```
 
 **Response:**
 ```json
@@ -301,7 +297,7 @@ GET /orders/ORD_20241216_001/history
 
 #### Get Workers Status
 ```http
-GET /workers/status
+GET localhost:3002/workers/status/workers/status
 ```
 
 **Response:**
@@ -345,7 +341,6 @@ curl -X POST http://localhost:3000/orders \
 curl http://localhost:3002/orders/ORD_20241216_001/status
 
 # Get order history
-curl http://localhost:3002/orders/ORD_20241216_001/history
 
 # Get kitchen staff status
 curl http://localhost:3002/workers/status
