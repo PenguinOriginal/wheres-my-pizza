@@ -20,7 +20,6 @@ type DB struct {
 	cfg  config.DatabaseConfig
 }
 
-// connectWithRetry пытается установить соединение с базой данных до 5 раз с задержкой между попытками.
 func connectWithRetry(ctx context.Context, cfg config.DatabaseConfig) (*pgxpool.Pool, error) {
 	// Формируем строку подключения к базе данных PostgreSQL используя параметры из конфигурации.
 	dsn := fmt.Sprintf(
@@ -64,6 +63,7 @@ func connectWithRetry(ctx context.Context, cfg config.DatabaseConfig) (*pgxpool.
 	return nil, fmt.Errorf("failed to connect after 5 attempts: %w", lastErr)
 }
 
+// New создает новое подключение к базе данных PostgreSQL с использованием параметров из конфигурации
 func New(ctx context.Context, cfg config.DatabaseConfig) (*DB, error) {
 	pool, err := connectWithRetry(ctx, cfg)
 	if err != nil {
@@ -79,8 +79,9 @@ func (d *DB) Close() {
 	}
 }
 
-// Reconnect переподключается к базе данных используя сохраненную конфигурацию.
+// Reconnect переподключается к базе данных используя сохраненную конфигурацию
 func (d *DB) Reconnect(ctx context.Context) error {
+	// Закрываем текущее соединение, если оно существует
 	if d.Pool != nil {
 		d.Pool.Close()
 	}
@@ -94,7 +95,9 @@ func (d *DB) Reconnect(ctx context.Context) error {
 	return nil
 }
 
+// RunMigrations выполняет миграции базы данных, применяя все SQL файлы из указанной директории
 func (d *DB) RunMigrations(ctx context.Context, migrationsDir string) error {
+	// Создаем таблицу для отслеживания примененных миграций, если она еще не существует
 	_, err := d.Pool.Exec(ctx, `
 		CREATE TABLE IF NOT EXISTS schema_migrations (
 			id serial PRIMARY KEY,
@@ -106,11 +109,13 @@ func (d *DB) RunMigrations(ctx context.Context, migrationsDir string) error {
 		return fmt.Errorf("failed to create schema_migrations table: %w", err)
 	}
 
+	// Читаем все файлы из директории миграций
 	files, err := ioutil.ReadDir(migrationsDir)
 	if err != nil {
 		return fmt.Errorf("failed to read migrations directory: %w", err)
 	}
 
+	// Фильтруем только файлы с расширением .up.sql и сортируем их по имени
 	var sqlFiles []string
 	for _, f := range files {
 		if !f.IsDir() && strings.HasSuffix(f.Name(), ".up.sql") {
@@ -119,6 +124,7 @@ func (d *DB) RunMigrations(ctx context.Context, migrationsDir string) error {
 	}
 	sort.Strings(sqlFiles)
 
+	// Применяем каждую миграцию, если она еще не была применена
 	for _, fname := range sqlFiles {
 		var exists bool
 		err = d.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE filename=$1)", fname).Scan(&exists)
@@ -126,26 +132,29 @@ func (d *DB) RunMigrations(ctx context.Context, migrationsDir string) error {
 			return fmt.Errorf("failed to check migration status: %w", err)
 		}
 
+		// Если миграция уже была применена, пропускаем ее
 		if exists {
 			continue
 		}
 
+		// Читаем и выполняем SQL из файла миграции
 		path := filepath.Join(migrationsDir, fname)
 		sqlBytes, err := os.ReadFile(path)
 		if err != nil {
 			return fmt.Errorf("failed to read migration file: %w", err)
 		}
 
+		// Пропускаем пустые файлы
 		query := string(sqlBytes)
 		if strings.TrimSpace(query) == "" {
 			continue
 		}
-
+		// Выполняем SQL запрос
 		_, err = d.Pool.Exec(ctx, query)
 		if err != nil {
 			return fmt.Errorf("failed to execute migration: %w", err)
 		}
-
+		// Записываем информацию о примененной миграции в таблицу schema_migrations
 		_, err = d.Pool.Exec(ctx, "INSERT INTO schema_migrations (filename) VALUES ($1)", fname)
 		if err != nil {
 			return fmt.Errorf("failed to record migration: %w", err)
