@@ -5,23 +5,25 @@ import (
 	"fmt"
 	"time"
 
-	"wheres-my-pizza/internal/notification/infrastructure/rmq"
+	"wheres-my-pizza/internal/notification/messaging"
 	"wheres-my-pizza/pkg/logger"
 	"wheres-my-pizza/pkg/rabbitmq"
 )
 
 func Run(ctx context.Context, rabbitmqClient *rabbitmq.RabbitMQ, rid string) {
-	consumer, err := rmq.NewNotificationConsumer(rabbitmqClient)
+	// Создаем подписчик уведомлений о статусах заказов
+	statusSubscriber, err := messaging.NewStatusSubscriber(rabbitmqClient)
 	if err != nil {
-		logger.Log(logger.ERROR, "notification-subscriber", "consumer_init_failed", "failed to initialize consumer", rid, nil, err)
+		logger.Log(logger.ERROR, "notification-subscriber", "subscriber_init_failed", "failed to initialize status subscriber", rid, nil, err)
 		return
 	}
 
-	logger.Log(logger.INFO, "notification-subscriber", "service_started", "Notification subscriber started", rid, nil, nil)
+	logger.Log(logger.INFO, "notification-subscriber", "service_started", "Status notification subscriber started", rid, nil, nil)
 
-	messages, err := consumer.Consume(ctx)
+	// Запускаем прослушивание уведомлений
+	statusUpdates, err := statusSubscriber.ListenForUpdates(ctx)
 	if err != nil {
-		logger.Log(logger.ERROR, "notification-subscriber", "consume_failed", "failed to start consuming messages", rid, nil, err)
+		logger.Log(logger.ERROR, "notification-subscriber", "listen_failed", "failed to start listening for status updates", rid, nil, err)
 		return
 	}
 
