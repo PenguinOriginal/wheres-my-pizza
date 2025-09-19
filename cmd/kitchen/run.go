@@ -21,7 +21,7 @@ import (
 func Run(ctx context.Context, pgxPool *pgxpool.Pool, rabbitmq *rabbitmq.RabbitMQ, workerName string, orderTypes []string, prefetch int, heartbeatInterval int, rid string) {
 	// Инициализируем репозитории данных
 	workerStorage := database.NewWorkerStorage(pgxPool)
-	orderStorage := orderDB.NewOrderStorage(pgxPool)
+	orderStorage := orderDB.NewOrderRepository(pgxPool)
 
 	// Настраиваем публикацию статусов
 	statusNotifier, err := messaging.NewStatusNotifier(rabbitmq)
