@@ -2,10 +2,12 @@ package pg
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"wheres-my-pizza/internal/kitchen/model"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -18,19 +20,24 @@ func NewWorkerRepository(db *pgxpool.Pool) *WorkerRepository {
 }
 
 func (r *WorkerRepository) CreateOrUpdateWorker(ctx context.Context, name string, workerType string, orderTypes []string) (*model.Worker, error) {
-	query := `
-        INSERT INTO workers (name, type, status, last_seen, orders_processed)
-        VALUES ($1, $2, 'online', NOW(), 0)
-        ON CONFLICT (name) 
-        DO UPDATE SET 
-            type = EXCLUDED.type,
-            status = 'online',
-            last_seen = NOW()
+	// Используем транзакцию для атомарности операции и предотвращения дубликатов
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	var worker model.Worker
+
+	// Сначала пытаемся обновить существующего воркера
+	updateQuery := `
+        UPDATE workers
+        SET type = $2, status = 'online', last_seen = NOW()
+        WHERE name = $1
         RETURNING id, name, type, status, last_seen, orders_processed
     `
 
-	var worker model.Worker
-	err := r.db.QueryRow(ctx, query, name, workerType).Scan(
+	err = tx.QueryRow(ctx, updateQuery, name, workerType).Scan(
 		&worker.ID,
 		&worker.Name,
 		&worker.Type,
@@ -38,8 +45,35 @@ func (r *WorkerRepository) CreateOrUpdateWorker(ctx context.Context, name string
 		&worker.LastSeen,
 		&worker.OrdersProcessed,
 	)
+
 	if err != nil {
-		return nil, fmt.Errorf("failed to create/update worker: %w", err)
+		if errors.Is(err, pgx.ErrNoRows) {
+			// Воркер не найден, создаем нового
+			insertQuery := `
+                INSERT INTO workers (name, type, status, last_seen, orders_processed)
+                VALUES ($1, $2, 'online', NOW(), 0)
+                RETURNING id, name, type, status, last_seen, orders_processed
+            `
+
+			err = tx.QueryRow(ctx, insertQuery, name, workerType).Scan(
+				&worker.ID,
+				&worker.Name,
+				&worker.Type,
+				&worker.Status,
+				&worker.LastSeen,
+				&worker.OrdersProcessed,
+			)
+			if err != nil {
+				return nil, fmt.Errorf("failed to create worker: %w", err)
+			}
+		} else {
+			return nil, fmt.Errorf("failed to update worker: %w", err)
+		}
+	}
+
+	// Коммитим транзакцию
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
 	worker.OrderTypes = orderTypes
