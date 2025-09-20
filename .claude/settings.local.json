@@ -10,7 +10,10 @@
       "Bash(~/go/bin/gofumpt -d .)",
       "Bash(docker-compose:*)",
       "Bash(go build:*)",
-      "Bash(~/go/bin/gofumpt -w .)"
+      "Bash(~/go/bin/gofumpt -w .)",
+      "Bash(rm:*)",
+      "Bash(go mod:*)",
+      "Bash(pkill:*)"
     ],
     "deny": [],
     "ask": []
