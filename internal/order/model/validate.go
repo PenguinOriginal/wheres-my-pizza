@@ -102,6 +102,6 @@ func (o *Order) Validate() error {
 }
 
 func isValidName(name string) bool {
-	match, _ := regexp.MatchString(`^[a-zA-Z\s\-']+$`, name)
+	match, _ := regexp.MatchString(`^[a-zA-Z0-9\s\-']+$`, name)
 	return match
 }
