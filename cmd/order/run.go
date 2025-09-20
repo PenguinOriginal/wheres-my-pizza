@@ -17,6 +17,7 @@ import (
 )
 
 func Run(ctx context.Context, dbPool *pgxpool.Pool, rmqClient *rabbitmq.RabbitMQ, port int, maxConcurrent int, requestID string) {
+	// Инициализация репозиториев и сервисов
 	orderRepo := pg.NewOrderRepository(dbPool)
 	orderPublisher, err := rmq.NewOrderPublisher(rmqClient)
 	if err != nil {
@@ -24,9 +25,11 @@ func Run(ctx context.Context, dbPool *pgxpool.Pool, rmqClient *rabbitmq.RabbitMQ
 		return
 	}
 
+	// Инициализация сервисов и обработчиков
 	orderService := service.NewOrderService(orderRepo, orderPublisher)
 	orderHandler := handler.NewOrderHandler(orderService)
 
+	// Настройка HTTP сервера и маршрутов
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /orders", func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), "request_id", fmt.Sprintf("req-%d", time.Now().UnixNano()))
@@ -60,8 +63,10 @@ func Run(ctx context.Context, dbPool *pgxpool.Pool, rmqClient *rabbitmq.RabbitMQ
 		}
 	}()
 
+	// Ожидание сигнала завершения
 	<-ctx.Done()
 
+	// Завершение работы сервиса
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := server.Shutdown(shutdownCtx); err != nil {
