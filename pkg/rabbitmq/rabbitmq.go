@@ -185,7 +185,6 @@ func (r *RabbitMQ) Publish(ctx context.Context, exchange, routingKey string, bod
 			DeliveryMode: amqp091.Persistent, // Сообщение сохраняется на диск
 			Timestamp:    time.Now(),         // Время отправки сообщения
 		})
-
 	if err != nil {
 		return fmt.Errorf("failed to publish message: %w", err)
 	}
@@ -211,7 +210,6 @@ func (r *RabbitMQ) Consume(ctx context.Context, queue, consumer string, autoAck 
 		false,    // Не ждать, если нет сообщений
 		nil,      // Дополнительные аргументы
 	)
-
 	if err != nil {
 		return nil, fmt.Errorf("failed to consume from queue %s: %w", queue, err)
 	}

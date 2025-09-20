@@ -11,7 +11,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 )
-// ParseFile читает YAML-файл и возвращает вложенную карту 
+
+// ParseFile читает YAML-файл и возвращает вложенную карту
 func ParseFile(path string) (map[string]map[string]string, error) {
 	file, err := os.Open(path)
 	if err != nil {

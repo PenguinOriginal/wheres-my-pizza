@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl:*)",
+      "Bash(timeout:*)",
+      "Bash(docker-compose stop:*)",
+      "Bash(docker-compose start:*)",
+      "Bash(gofumpt:*)",
+      "Bash(go install:*)",
+      "Bash(~/go/bin/gofumpt -d .)",
+      "Bash(docker-compose:*)",
+      "Bash(go build:*)",
+      "Bash(~/go/bin/gofumpt -w .)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

@@ -29,15 +29,14 @@ func (r *WorkerRepository) CreateOrUpdateWorker(ctx context.Context, name string
 
 	var worker model.Worker
 
-	// Сначала пытаемся обновить существующего воркера
-	updateQuery := `
-        UPDATE workers
-        SET type = $2, status = 'online', last_seen = NOW()
+	// Сначала проверяем, есть ли уже онлайн воркер с таким именем
+	checkQuery := `
+        SELECT id, name, type, status, last_seen, orders_processed
+        FROM workers
         WHERE name = $1
-        RETURNING id, name, type, status, last_seen, orders_processed
     `
 
-	err = tx.QueryRow(ctx, updateQuery, name, workerType).Scan(
+	err = tx.QueryRow(ctx, checkQuery, name).Scan(
 		&worker.ID,
 		&worker.Name,
 		&worker.Type,
@@ -46,29 +45,51 @@ func (r *WorkerRepository) CreateOrUpdateWorker(ctx context.Context, name string
 		&worker.OrdersProcessed,
 	)
 
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			// Воркер не найден, создаем нового
-			insertQuery := `
-                INSERT INTO workers (name, type, status, last_seen, orders_processed)
-                VALUES ($1, $2, 'online', NOW(), 0)
-                RETURNING id, name, type, status, last_seen, orders_processed
-            `
+	if err == nil {
+		// Воркер существует, проверяем статус
+		if worker.Status == "online" {
+			return nil, fmt.Errorf("worker '%s' is already online", name)
+		}
+		// Воркер оффлайн, обновляем его статус
+		updateQuery := `
+            UPDATE workers
+            SET type = $2, status = 'online', last_seen = NOW()
+            WHERE name = $1
+            RETURNING id, name, type, status, last_seen, orders_processed
+        `
 
-			err = tx.QueryRow(ctx, insertQuery, name, workerType).Scan(
-				&worker.ID,
-				&worker.Name,
-				&worker.Type,
-				&worker.Status,
-				&worker.LastSeen,
-				&worker.OrdersProcessed,
-			)
-			if err != nil {
-				return nil, fmt.Errorf("failed to create worker: %w", err)
-			}
-		} else {
+		err = tx.QueryRow(ctx, updateQuery, name, workerType).Scan(
+			&worker.ID,
+			&worker.Name,
+			&worker.Type,
+			&worker.Status,
+			&worker.LastSeen,
+			&worker.OrdersProcessed,
+		)
+		if err != nil {
 			return nil, fmt.Errorf("failed to update worker: %w", err)
 		}
+	} else if errors.Is(err, pgx.ErrNoRows) {
+		// Воркер не найден, создаем нового
+		insertQuery := `
+            INSERT INTO workers (name, type, status, last_seen, orders_processed)
+            VALUES ($1, $2, 'online', NOW(), 0)
+            RETURNING id, name, type, status, last_seen, orders_processed
+        `
+
+		err = tx.QueryRow(ctx, insertQuery, name, workerType).Scan(
+			&worker.ID,
+			&worker.Name,
+			&worker.Type,
+			&worker.Status,
+			&worker.LastSeen,
+			&worker.OrdersProcessed,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to create worker: %w", err)
+		}
+	} else {
+		return nil, fmt.Errorf("failed to check existing worker: %w", err)
 	}
 
 	// Коммитим транзакцию

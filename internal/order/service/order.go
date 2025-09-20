@@ -96,7 +96,7 @@ func (s *OrderService) CreateOrder(ctx context.Context, order *model.Order) (*mo
 		return nil, fmt.Errorf("failed to get next order sequence: %w", err)
 	}
 
-	orderNumber := fmt.Sprintf("WMP-%s-%04d", today, seq)
+	orderNumber := fmt.Sprintf("ORD_%s_%03d", today, seq)
 	order.Number = orderNumber
 	order.Status = model.StatusReceived
 	order.CreatedAt = time.Now()
@@ -140,17 +140,19 @@ func (s *OrderService) CreateOrder(ctx context.Context, order *model.Order) (*mo
 	}
 	logEntry.ID = logID
 
+	// Publish order before committing to ensure message queue is available
+	if err := s.rmq.PublishCreatedOrder(ctx, order); err != nil {
+		rollback()
+		logger.Log(logger.ERROR, "order-service", "rabbitmq_publish_failed", "failed to publish order", rid,
+			map[string]interface{}{"order_number": order.Number, "priority": order.Priority}, err)
+		return nil, fmt.Errorf("failed to publish order: %w", err)
+	}
+
 	if err := tx.Commit(ctx); err != nil {
 		rollback()
 		logger.Log(logger.ERROR, "order-service", "db_transaction_failed", "failed to commit transaction", rid,
 			map[string]interface{}{"order_number": order.Number, "error": err.Error()}, err)
 		return nil, fmt.Errorf("failed to commit transaction: %w", err)
-	}
-
-	if err := s.rmq.PublishCreatedOrder(ctx, order); err != nil {
-		logger.Log(logger.ERROR, "order-service", "rabbitmq_publish_failed", "failed to publish order", rid,
-			map[string]interface{}{"order_number": order.Number, "priority": order.Priority}, err)
-		return order, fmt.Errorf("order saved but failed to publish message: %w", err)
 	}
 
 	logger.Log(logger.DEBUG, "order-service", "order_published", "order published to RabbitMQ", rid,
