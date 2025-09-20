@@ -297,7 +297,7 @@ GET /orders/ORD_20241216_001/status
 
 #### Get Workers Status
 ```http
-GET localhost:3002/workers/status/workers/status
+GET localhost:3002/workers/status
 ```
 
 **Response:**
