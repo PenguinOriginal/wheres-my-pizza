@@ -31,11 +31,16 @@ func (r *WorkerRepository) CreateOrUpdateWorker(ctx context.Context, name string
 
 	// Сначала проверяем, есть ли уже онлайн воркер с таким именем
 	checkQuery := `
-        SELECT id, name, type, status, last_seen, orders_processed
+        SELECT id, name, type, status, last_seen, orders_processed,
+               CASE
+                   WHEN NOW() - last_seen > INTERVAL '60 seconds' THEN 'offline'
+                   ELSE status
+               END as current_status
         FROM workers
         WHERE name = $1
     `
 
+	var currentStatus string
 	err = tx.QueryRow(ctx, checkQuery, name).Scan(
 		&worker.ID,
 		&worker.Name,
@@ -43,11 +48,12 @@ func (r *WorkerRepository) CreateOrUpdateWorker(ctx context.Context, name string
 		&worker.Status,
 		&worker.LastSeen,
 		&worker.OrdersProcessed,
+		&currentStatus,
 	)
 
 	if err == nil {
-		// Воркер существует, проверяем статус
-		if worker.Status == "online" {
+		// Воркер существует, проверяем актуальный статус
+		if currentStatus == "online" {
 			return nil, fmt.Errorf("worker '%s' is already online", name)
 		}
 		// Воркер оффлайн, обновляем его статус
