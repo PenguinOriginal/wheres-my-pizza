@@ -35,6 +35,7 @@ func NewOrderService(r OrderRepository, rmq OrderPublisher) *OrderService {
 }
 
 func (s *OrderService) CreateOrder(ctx context.Context, order *model.Order) (*model.Order, error) {
+	// Извлекаем или генерируем request_id
 	rid := ""
 	if v := ctx.Value("request_id"); v != nil {
 		if str, ok := v.(string); ok {
@@ -60,10 +61,11 @@ func (s *OrderService) CreateOrder(ctx context.Context, order *model.Order) (*mo
 
 	var total float64
 	for _, item := range order.Items {
-		total += item.Price * float64(item.Quantity)
+		total += item.Price * float64(item.Quantity) // Считаем общую сумму заказа
 	}
 	order.TotalAmount = total
 
+	// Определяем приоритет заказа на основе общей суммы
 	switch {
 	case total > 100:
 		order.Priority = 10
@@ -73,6 +75,7 @@ func (s *OrderService) CreateOrder(ctx context.Context, order *model.Order) (*mo
 		order.Priority = 1
 	}
 
+	// Начинаем транзакцию
 	tx, err := s.repo.BeginTx(ctx)
 	if err != nil {
 		logger.Log(logger.ERROR, "order-service", "db_transaction_failed", "failed to begin transaction", rid,
@@ -80,6 +83,7 @@ func (s *OrderService) CreateOrder(ctx context.Context, order *model.Order) (*mo
 		return nil, err
 	}
 
+	// Функция для отката транзакции в случае ошибки
 	rollback := func() {
 		if err := tx.Rollback(ctx); err != nil && err != pgx.ErrTxClosed {
 			logger.Log(logger.ERROR, "order-service", "db_rollback_failed", "failed to rollback transaction", rid,
@@ -87,10 +91,11 @@ func (s *OrderService) CreateOrder(ctx context.Context, order *model.Order) (*mo
 		}
 	}
 
+	// Генерируем уникальный номер заказа в формате ORD_YYYYMMDD_XXX
 	today := time.Now().UTC().Format("20060102")
 	seq, err := s.repo.GetNextOrderSequence(ctx, tx, today)
 	if err != nil {
-		rollback()
+		rollback() // Откатываем транзакцию при ошибке
 		logger.Log(logger.ERROR, "order-service", "sequence_fetch_failed", "failed to get next order sequence", rid,
 			map[string]interface{}{"error": err.Error()}, err)
 		return nil, fmt.Errorf("failed to get next order sequence: %w", err)
@@ -140,14 +145,14 @@ func (s *OrderService) CreateOrder(ctx context.Context, order *model.Order) (*mo
 	}
 	logEntry.ID = logID
 
-	// Publish order before committing to ensure message queue is available
+	// Публикуем сообщение о новом заказе в RabbitMQ
 	if err := s.rmq.PublishCreatedOrder(ctx, order); err != nil {
 		rollback()
 		logger.Log(logger.ERROR, "order-service", "rabbitmq_publish_failed", "failed to publish order", rid,
 			map[string]interface{}{"order_number": order.Number, "priority": order.Priority}, err)
 		return nil, fmt.Errorf("failed to publish order: %w", err)
 	}
-
+	// Фиксируем транзакцию
 	if err := tx.Commit(ctx); err != nil {
 		rollback()
 		logger.Log(logger.ERROR, "order-service", "db_transaction_failed", "failed to commit transaction", rid,

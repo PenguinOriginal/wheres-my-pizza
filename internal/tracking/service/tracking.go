@@ -39,13 +39,13 @@ func (s *TrackingService) GetOrderStatus(ctx context.Context, orderNumber string
 		}
 		return nil, fmt.Errorf("failed to get order summary: %w", err)
 	}
-
+	// Формируем ответ
 	result := map[string]interface{}{
 		"order_number":   summary.Number,
 		"current_status": summary.Status,
 		"updated_at":     summary.UpdatedAt.Format(time.RFC3339),
 	}
-
+	// Добавляем необязательные поля, если они присутствуют
 	if summary.ProcessedBy != nil {
 		result["processed_by"] = *summary.ProcessedBy
 	}
@@ -90,11 +90,11 @@ func (s *TrackingService) GetWorkersStatus(ctx context.Context) ([]map[string]in
 
 	result := make([]map[string]interface{}, 0, len(workers))
 	now := time.Now()
-	heartbeatInterval := 30 * time.Second // Default heartbeat interval
-	offlineThreshold := 2 * heartbeatInterval // Worker is offline if not seen for 2 heartbeat intervals
+	heartbeatInterval := 30 * time.Second     // Предполагаемый интервал heartbeat
+	offlineThreshold := 2 * heartbeatInterval // Воркер считается оффлайн, если не было 2 heartbeat
 
 	for _, w := range workers {
-		// Determine actual status based on last_seen timestamp
+		// Определяем реальный статус воркера с учётом времени последнего heartbeat
 		actualStatus := w.Status
 		if w.Status == "online" && now.Sub(w.LastSeen) > offlineThreshold {
 			actualStatus = "offline"

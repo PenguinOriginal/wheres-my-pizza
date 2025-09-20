@@ -16,16 +16,18 @@ type OrderPublisher struct {
 }
 
 func NewOrderPublisher(rabbitmq *rabbitmq.RabbitMQ) (*OrderPublisher, error) {
+	// Убедимся, что канал и обмен созданы
 	ch := rabbitmq.Channel()
 
+	// Создаем обмен, если он не существует
 	err := ch.ExchangeDeclare(
-		"orders_topic",
-		"topic",
-		true,
-		false,
-		false,
-		false,
-		nil,
+		"orders_topic", // name
+		"topic",        // type
+		true,           // durable
+		false,          // auto-deleted
+		false,          // internal
+		false,          // no-wait
+		nil,            // arguments
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to declare exchange: %w", err)
@@ -51,8 +53,10 @@ func (p *OrderPublisher) PublishCreatedOrder(ctx context.Context, order *model.O
 		return fmt.Errorf("failed to marshal order message: %w", err)
 	}
 
+	// Маршрутизационный ключ в формате kitchen.<order_type>.<priority>
 	routingKey := fmt.Sprintf("kitchen.%s.%d", order.Type, order.Priority)
 
+	// Публикуем сообщение
 	err = p.rabbitmq.Channel().PublishWithContext(ctx,
 		"orders_topic",
 		routingKey,

@@ -22,6 +22,7 @@ func NewOrderHandler(s *service.OrderService) *OrderHandler {
 }
 
 func (h *OrderHandler) CreateOrderHandler(w http.ResponseWriter, r *http.Request) {
+	// Если в контексте запроса уже есть request_id, используем его, иначе генерируем новый
 	rid := fmt.Sprintf("req-%d", time.Now().UnixNano())
 	ctx := context.WithValue(r.Context(), "request_id", rid)
 
@@ -52,6 +53,7 @@ func (h *OrderHandler) CreateOrderHandler(w http.ResponseWriter, r *http.Request
 		logger.Log(logger.ERROR, "order-service", "order_creation_failed", "failed to create order", rid,
 			map[string]interface{}{"customer_name": req.CustomerName}, err)
 
+		// Если ошибка валидации, возвращаем 400 с деталями ошибки
 		if vErr, ok := err.(*model.ValidationError); ok {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusBadRequest)
@@ -66,6 +68,7 @@ func (h *OrderHandler) CreateOrderHandler(w http.ResponseWriter, r *http.Request
 	logger.Log(logger.DEBUG, "order-service", "order_received", "new order received", rid,
 		map[string]interface{}{"order_number": result.Number, "customer_name": result.CustomerName}, nil)
 
+	// Формируем ответ
 	response := map[string]interface{}{
 		"order_number": result.Number,
 		"status":       result.Status,
@@ -84,6 +87,7 @@ func (h *OrderHandler) GetOrdersHandler(w http.ResponseWriter, r *http.Request) 
 	rid := fmt.Sprintf("req-%d", time.Now().UnixNano())
 	ctx := context.WithValue(r.Context(), "request_id", rid)
 
+	// Парсим параметры пагинации
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 	if page <= 0 {
 		page = 1

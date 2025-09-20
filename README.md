@@ -275,25 +275,7 @@ See `MANUAL_TESTING.md` for comprehensive test scenarios.
 ## 🏛️ Architecture Decisions
 
 ### Why Shared Database?
-
-**Advantages**:
-- **Simplified Development**: Single database to manage and migrate
-- **ACID Transactions**: Cross-service data consistency
-- **Reduced Complexity**: No distributed transaction coordination
-- **Performance**: No network calls between services for data access
-
-**Trade-offs**:
-- **Tight Coupling**: Services share database schema
-- **Scaling Limitations**: Single database bottleneck
-- **Deployment Dependencies**: Schema changes affect all services
-
-### Why Monorepo?
-
-**Benefits**:
-- **Shared Code**: Common models and utilities
-- **Atomic Changes**: Cross-service changes in single commit
-- **Simplified CI/CD**: Single build and deployment pipeline
-- **Consistency**: Unified coding standards and patterns
+For simplicity and educational purposes.
 
 ### Message Queue Strategy
 
@@ -363,9 +345,3 @@ See `MANUAL_TESTING.md` for comprehensive test scenarios.
 - **No Down Migrations**: Simplified schema management
 - **Fixed Schema**: Stable table structures
 - **Automatic Migration**: Applied on service startup
-
-## 📝 Notes
-
-This project demonstrates distributed system concepts while maintaining practical simplicity through shared database architecture. The hybrid approach balances microservices benefits with development efficiency, making it suitable for medium-scale applications where eventual consistency complexities are unnecessary.
-
-The shared database pattern, while not pure microservices, reflects real-world architectural decisions where team velocity and system simplicity often outweigh theoretical purity.
