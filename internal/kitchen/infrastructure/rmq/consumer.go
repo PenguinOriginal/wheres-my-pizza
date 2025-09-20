@@ -143,3 +143,10 @@ func (c *OrderConsumer) AckMessage(deliveryTag uint64) error {
 func (c *OrderConsumer) NackMessage(deliveryTag uint64, requeue bool) error {
 	return c.channel.Nack(deliveryTag, false, requeue)
 }
+
+func (c *OrderConsumer) Close() error {
+	if c.channel != nil {
+		return c.channel.Close()
+	}
+	return nil
+}

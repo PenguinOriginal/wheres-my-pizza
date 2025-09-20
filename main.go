@@ -72,17 +72,17 @@ func main() {
 
 	logger.Log(logger.INFO, *mode, "db_connected", "Connected to PostgreSQL database", requestID, nil, nil)
 
-	// Инициализация подключения к RabbitMQ.
-	rmq, err := rabbitmq.New(cfg.RabbitMQ)
-	if err != nil {
-		logger.Log(logger.ERROR, *mode, "rabbitmq_connection_failed", "failed to connect to RabbitMQ", requestID, nil, err)
-		os.Exit(1)
-	}
-	defer rmq.Close()
-	logger.Log(logger.INFO, *mode, "rabbitmq_connected", "Connected to RabbitMQ", requestID, nil, nil)
+	var rmq *rabbitmq.RabbitMQ
 
 	switch *mode {
 	case "order-service":
+		// Инициализация подключения к RabbitMQ для order service.
+		rmq, err = rabbitmq.New(cfg.RabbitMQ)
+		if err != nil {
+			logger.Log(logger.ERROR, *mode, "rabbitmq_connection_failed", "failed to connect to RabbitMQ", requestID, nil, err)
+			os.Exit(1)
+		}
+		logger.Log(logger.INFO, *mode, "rabbitmq_connected", "Connected to RabbitMQ", requestID, nil, nil)
 		order.Run(ctx, pg.Pool, rmq, *orderPort, *maxConcurrent, requestID)
 	case "kitchen-worker":
 		if *workerName == "" {
@@ -96,10 +96,31 @@ func main() {
 				typesList[i] = strings.TrimSpace(typesList[i])
 			}
 		}
+		// Инициализация подключения к RabbitMQ для kitchen worker.
+		rmq, err = rabbitmq.New(cfg.RabbitMQ)
+		if err != nil {
+			logger.Log(logger.ERROR, *mode, "rabbitmq_connection_failed", "failed to connect to RabbitMQ", requestID, nil, err)
+			os.Exit(1)
+		}
+		logger.Log(logger.INFO, *mode, "rabbitmq_connected", "Connected to RabbitMQ", requestID, nil, nil)
 		kitchen.Run(ctx, pg.Pool, rmq, *workerName, typesList, *prefetch, *heartbeat, requestID)
 	case "tracking-service":
+		// Инициализация подключения к RabbitMQ для tracking service.
+		rmq, err = rabbitmq.New(cfg.RabbitMQ)
+		if err != nil {
+			logger.Log(logger.ERROR, *mode, "rabbitmq_connection_failed", "failed to connect to RabbitMQ", requestID, nil, err)
+			os.Exit(1)
+		}
+		logger.Log(logger.INFO, *mode, "rabbitmq_connected", "Connected to RabbitMQ", requestID, nil, nil)
 		tracking.Run(ctx, pg.Pool, rmq, *trackingPort, requestID)
 	case "notification-subscriber":
+		// Инициализация подключения к RabbitMQ для notification subscriber.
+		rmq, err = rabbitmq.New(cfg.RabbitMQ)
+		if err != nil {
+			logger.Log(logger.ERROR, *mode, "rabbitmq_connection_failed", "failed to connect to RabbitMQ", requestID, nil, err)
+			os.Exit(1)
+		}
+		logger.Log(logger.INFO, *mode, "rabbitmq_connected", "Connected to RabbitMQ", requestID, nil, nil)
 		notification.Run(ctx, rmq, requestID)
 	default:
 		fmt.Printf("Error: unknown mode '%s'\n", *mode)
@@ -112,5 +133,16 @@ func main() {
 	<-sigChan
 	logger.Log(logger.INFO, *mode, "shutdown_initiated", "received termination signal, shutting down...", requestID, nil, nil)
 	cancel()
-	time.Sleep(1 * time.Second)
+
+	// Cleanup RabbitMQ connection
+	if rmq != nil {
+		logger.Log(logger.INFO, *mode, "cleanup_rabbitmq", "closing RabbitMQ connection", requestID, nil, nil)
+		rmq.Close()
+	}
+
+	// Даем время для graceful shutdown всех компонентов
+	shutdownTimeout := 15 * time.Second
+	logger.Log(logger.INFO, *mode, "shutdown_waiting", fmt.Sprintf("waiting %v for graceful shutdown", shutdownTimeout), requestID, nil, nil)
+	time.Sleep(shutdownTimeout)
+	logger.Log(logger.INFO, *mode, "shutdown_completed", "graceful shutdown completed", requestID, nil, nil)
 }

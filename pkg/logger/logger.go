@@ -14,9 +14,10 @@ import (
 type LogLevel string
 
 const (
-	INFO  LogLevel = "INFO"
-	DEBUG LogLevel = "DEBUG"
-	ERROR LogLevel = "ERROR"
+	INFO    LogLevel = "INFO"
+	DEBUG   LogLevel = "DEBUG"
+	WARNING LogLevel = "WARNING"
+	ERROR   LogLevel = "ERROR"
 )
 
 type ErrorInfo struct {
