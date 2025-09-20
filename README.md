@@ -146,7 +146,7 @@ curl http://localhost:3002/orders/ORD_20250920_001/status
 - **Port**: 3002 (configurable with `--tracking-port`)
 - **Endpoints**:
   - `GET /orders/{order_number}/status` - Current order status
-  - `GET /orders/{order_number}/history` - Order lifecycle history
+ 
   - `GET /workers/status` - Kitchen worker status with offline detection
 
 ### Notification Subscriber (`--mode=notification-subscriber`)
