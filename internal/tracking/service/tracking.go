@@ -89,10 +89,20 @@ func (s *TrackingService) GetWorkersStatus(ctx context.Context) ([]map[string]in
 	}
 
 	result := make([]map[string]interface{}, 0, len(workers))
+	now := time.Now()
+	heartbeatInterval := 30 * time.Second // Default heartbeat interval
+	offlineThreshold := 2 * heartbeatInterval // Worker is offline if not seen for 2 heartbeat intervals
+
 	for _, w := range workers {
+		// Determine actual status based on last_seen timestamp
+		actualStatus := w.Status
+		if w.Status == "online" && now.Sub(w.LastSeen) > offlineThreshold {
+			actualStatus = "offline"
+		}
+
 		result = append(result, map[string]interface{}{
 			"worker_name":      w.Name,
-			"status":           w.Status,
+			"status":           actualStatus,
 			"orders_processed": w.OrdersProcessed,
 			"last_seen":        w.LastSeen.Format(time.RFC3339),
 		})
